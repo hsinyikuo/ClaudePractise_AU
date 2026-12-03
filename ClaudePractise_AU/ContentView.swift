@@ -30,7 +30,12 @@ struct ContentView: View {
             AutoComplete.apply(context)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { AutoComplete.apply(context) }
+            if phase == .active {
+                AutoComplete.apply(context)
+            } else {
+                // 離開前景(回主畫面、切換 App)時,立刻把資料寫入
+                try? context.save()
+            }
         }
         // App 開著時剛好跨過午夜
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in

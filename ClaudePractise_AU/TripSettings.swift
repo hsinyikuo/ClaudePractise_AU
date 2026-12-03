@@ -24,6 +24,17 @@ enum TripSettings {
         guard let start = startDate(from: startYMD) else { return nil }
         return Calendar.current.date(byAdding: .day, value: n - 1, to: start)
     }
+
+    /// 立刻把出發日期寫入本機,不等系統排程寫入
+    static func saveStartDate(_ date: Date) {
+        let defaults = UserDefaults.standard
+        let ymd = encode(date)
+        guard ymd != defaults.integer(forKey: startKey) else { return }
+        defaults.set(ymd, forKey: startKey)
+        // 出發日期改了,重新從頭判斷哪些日子已過
+        defaults.set(0, forKey: lastRunKey)
+        defaults.synchronize()
+    }
 }
 
 enum AutoComplete {
@@ -51,6 +62,7 @@ enum AutoComplete {
         }
         if changed { try? context.save() }
         defaults.set(todayYMD, forKey: TripSettings.lastRunKey)
+        defaults.synchronize()
     }
 }
 
@@ -68,7 +80,7 @@ struct TripSettingsSheet: View {
                 Section {
                     DatePicker("出發日期(Day 1)", selection: $date, displayedComponents: .date)
                 } footer: {
-                    Text("設定 Day 1 是哪一天,每一天就會對應到實際日期。")
+                    Text("設定 Day 1 是哪一天,每一天就會對應到實際日期。選好後請按右上角「完成」儲存。")
                 }
 
                 Section {
@@ -83,15 +95,13 @@ struct TripSettingsSheet: View {
                 if let d = TripSettings.startDate(from: startYMD) { date = d }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
-                        let newYMD = TripSettings.encode(date)
-                        if newYMD != startYMD {
-                            startYMD = newYMD
-                            // 出發日期改了,重新從頭判斷哪些日子已過
-                            UserDefaults.standard.set(0, forKey: TripSettings.lastRunKey)
-                        }
+                        // 按完成才儲存,並立刻寫入本機
+                        TripSettings.saveStartDate(date)
                         AutoComplete.apply(context)
                         dismiss()
                     }
